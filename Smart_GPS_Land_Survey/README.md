@@ -1057,12 +1057,10 @@ Complete this section before giving the package to a customer.
 | Field | Details |
 |---|---|
 | Product / Project name | Smart GPS-Based Agricultural Land Surveying and Area Estimation System |
-| Software version | [Enter release version] |
-| Firmware version | [Enter firmware version] |
-| Release date | [Enter date] |
-| Supplier / Developer | [Enter business or developer name] |
-| Support email | [Enter support email] |
-| Support phone | [Enter support phone] |
-| Warranty / support terms | [Enter agreed terms] |
+| Software version | v1.0.0 |
+| Firmware version | 1.0.0 |
+| Release date | 27-12-2026 |
+| Supplier / Developer | Abhishek Chavan |
+| Support email | abhishekuc2003@gmail.com |
 
 **End of documentation.**
