@@ -814,11 +814,10 @@ Complete these fields before distributing the guide to a customer.
 | Field | Details |
 |---|---|
 | Project name | Smart GPS-Based Agricultural Land Surveying and Area Estimation System |
-| Software release | [Enter version] |
-| Firmware release | [Enter version] |
-| Release date | [Enter date] |
-| Supplier / developer | [Enter name or company] |
-| Support email | [Enter email] |
-| Support phone | [Enter phone] |
+| Software version | v1.0.0 |
+| Firmware version | 1.0.0 |
+| Release date | 27-12-2026 |
+| Supplier / Developer | Abhishek Chavan |
+| Support email | abhishekuc2003@gmail.com |
 
 **End of Environment Setup Guide.**
