@@ -1,0 +1,12 @@
+streamlit
+folium
+streamlit-folium
+pandas
+numpy
+matplotlib
+Pillow
+pyproj
+requests
+reportlab
+shapely
+pyserial

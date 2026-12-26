@@ -1,0 +1,38 @@
+
+
+Step 1: Power ON
+- ESP32 initializes.
+- GPS module starts sending NMEA data.
+- OLED displays GPS acquisition status.
+- ESP32 creates a Wi-Fi access point.
+Step 2: GPS acquisition
+- ESP32 reads GPS data using UART.
+- GPS fix is checked.
+- Satellite count and HDOP are displayed where available.
+- The device waits for a valid position.
+Step 3: Capture the first point
+
+The user presses the capture button.
+
+The ESP32 records:
+
+up to 20 boundary points
+
+Step 5: Finish survey
+
+The user presses the Finish button.
+
+
+ESP32 generates:
+- SURVEY.CSV
+- SURVEY.KML  (Keyhole Markup Language)
+
+
+Step 6: Download using Wi-Fi
+
+The ESP32 provides a Wi-Fi access point.
+
+The user downloads the files directly from the device.
+
+This is a local Wi-Fi connection; an internet connection is not required for file transfer.
+

@@ -1,0 +1,288 @@
+
+#include <WiFi.h>
+#include <WebServer.h>
+#include <TinyGPSPlus.h>
+
+// GPS configuration
+#define GPS_RX 16
+#define GPS_TX 17
+
+// Push buttons
+#define CAPTURE_BUTTON 25
+#define FINISH_BUTTON  26
+#define RESET_BUTTON   27
+
+#define MAX_POINTS 20
+
+// WiFi Access Point
+const char* ssid = "SMART_LAND_SURVEY";
+const char* password = "survey123";
+
+TinyGPSPlus gps;
+HardwareSerial GPS(2);
+WebServer server(80);
+
+struct SurveyPoint {
+  double latitude;
+  double longitude;
+  int satellites;
+  double hdop;
+};
+
+SurveyPoint points[MAX_POINTS];
+
+int pointCount = 0;
+bool surveyFinished = false;
+
+bool previousCapture = HIGH;
+bool previousFinish = HIGH;
+bool previousReset = HIGH;
+
+unsigned long lastButtonTime = 0;
+
+// Read GPS data continuously
+void readGPS() {
+  while (GPS.available()) {
+    gps.encode(GPS.read());
+  }
+}
+
+// Capture one GPS point
+void capturePoint() {
+
+  if (surveyFinished || pointCount >= MAX_POINTS) {
+    Serial.println("Survey closed or point limit reached");
+    return;
+  }
+
+  if (!gps.location.isValid() ||
+      gps.location.age() > 1500 ||
+      !gps.satellites.isValid()) {
+
+    Serial.println("GPS fix not ready");
+    return;
+  }
+
+  // Example quality threshold: adjust after field testing
+  if (gps.hdop.isValid() && gps.hdop.hdop() > 5.0) {
+    Serial.println("GPS quality is insufficient");
+    return;
+  }
+
+  points[pointCount].latitude =
+      gps.location.lat();
+
+  points[pointCount].longitude =
+      gps.location.lng();
+
+  points[pointCount].satellites =
+      gps.satellites.value();
+
+  points[pointCount].hdop =
+      gps.hdop.isValid() ? gps.hdop.hdop() : -1.0;
+
+  pointCount++;
+
+  Serial.print("Captured P");
+  Serial.println(pointCount);
+}
+
+// Generate KML file
+String generateKML() {
+
+  String kml = "";
+
+  kml += "<?xml version=\"1.0\" encoding=\"UTF-8\"?>";
+  kml += "<kml xmlns=\"http://www.opengis.net/kml/2.2\">";
+  kml += "<Document>";
+  kml += "<name>Smart Land Survey</name>";
+
+  kml += "<Placemark>";
+  kml += "<name>Agricultural Land Boundary</name>";
+
+  kml += "<Style><LineStyle><color>ff00ff00</color>";
+  kml += "<width>3</width></LineStyle>";
+  kml += "<PolyStyle><color>5500ff00</color>";
+  kml += "</PolyStyle></Style>";
+
+  kml += "<Polygon><outerBoundaryIs>";
+  kml += "<LinearRing><coordinates>";
+
+  for (int i = 0; i < pointCount; i++) {
+
+    kml += String(points[i].longitude, 7);
+    kml += ",";
+    kml += String(points[i].latitude, 7);
+    kml += ",0 ";
+  }
+
+  // Close the polygon
+  if (pointCount >= 3) {
+
+    kml += String(points[0].longitude, 7);
+    kml += ",";
+    kml += String(points[0].latitude, 7);
+    kml += ",0";
+  }
+
+  kml += "</coordinates></LinearRing>";
+  kml += "</outerBoundaryIs></Polygon>";
+
+  kml += "</Placemark>";
+  kml += "</Document></kml>";
+
+  return kml;
+}
+
+// Generate CSV file
+String generateCSV() {
+
+  String csv = "Point_ID,Latitude,Longitude,Satellites,HDOP\n";
+
+  for (int i = 0; i < pointCount; i++) {
+
+    csv += "P" + String(i + 1) + ",";
+
+    csv += String(points[i].latitude, 7) + ",";
+    csv += String(points[i].longitude, 7) + ",";
+    csv += String(points[i].satellites) + ",";
+    csv += String(points[i].hdop, 2) + "\n";
+  }
+
+  return csv;
+}
+
+// Main web page
+void handleHome() {
+
+  String page = "<html><body>";
+  page += "<h2>SMART LAND SURVEY</h2>";
+
+  page += "<p>Captured Points: ";
+  page += String(pointCount);
+  page += "</p>";
+
+  page += "<p>Survey Status: ";
+  page += surveyFinished ? "FINISHED" : "IN PROGRESS";
+  page += "</p>";
+
+  page += "<a href='/survey.csv'>Download CSV</a><br><br>";
+  page += "<a href='/survey.kml'>Download KML</a>";
+
+  page += "</body></html>";
+
+  server.send(200, "text/html", page);
+}
+
+// Download KML
+void handleKML() {
+
+  if (pointCount < 3 || !surveyFinished) {
+    server.send(400, "text/plain",
+                "Finish a survey with at least 3 points first.");
+    return;
+  }
+
+  server.sendHeader(
+      "Content-Disposition",
+      "attachment; filename=survey.kml"
+  );
+
+  server.send(200, "application/vnd.google-earth.kml+xml",
+              generateKML());
+}
+
+// Download CSV
+void handleCSV() {
+
+  if (pointCount == 0) {
+    server.send(400, "text/plain", "No points captured");
+    return;
+  }
+
+  server.sendHeader(
+      "Content-Disposition",
+      "attachment; filename=survey.csv"
+  );
+
+  server.send(200, "text/csv", generateCSV());
+}
+
+// Button event detection with basic debounce
+bool buttonPressed(int pin, bool &previousState) {
+
+  bool currentState = digitalRead(pin);
+
+  if (previousState == HIGH && currentState == LOW) {
+
+    delay(30);
+
+    if (digitalRead(pin) == LOW) {
+      previousState = LOW;
+      return true;
+    }
+  }
+
+  if (currentState == HIGH) {
+    previousState = HIGH;
+  }
+
+  return false;
+}
+
+void setup() {
+
+  Serial.begin(115200);
+
+  GPS.begin(9600, SERIAL_8N1, GPS_RX, GPS_TX);
+
+  pinMode(CAPTURE_BUTTON, INPUT_PULLUP);
+  pinMode(FINISH_BUTTON, INPUT_PULLUP);
+  pinMode(RESET_BUTTON, INPUT_PULLUP);
+
+  // Start WiFi access point
+  WiFi.softAP(ssid, password);
+
+  Serial.println("SMART LAND SURVEY STARTED");
+
+  Serial.print("IP Address: ");
+  Serial.println(WiFi.softAPIP());
+
+  // Web server routes
+  server.on("/", handleHome);
+  server.on("/survey.kml", handleKML);
+  server.on("/survey.csv", handleCSV);
+
+  server.begin();
+
+  Serial.println("Web server started");
+}
+
+void loop() {
+
+  readGPS();
+
+  server.handleClient();
+
+  if (buttonPressed(CAPTURE_BUTTON, previousCapture)) {
+    capturePoint();
+  }
+
+  if (buttonPressed(FINISH_BUTTON, previousFinish)) {
+
+    if (pointCount >= 3) {
+      surveyFinished = true;
+      Serial.println("SURVEY COMPLETED");
+    } else {
+      Serial.println("Capture at least 3 points");
+    }
+  }
+
+  if (buttonPressed(RESET_BUTTON, previousReset)) {
+
+    pointCount = 0;
+    surveyFinished = false;
+
+    Serial.println("NEW SURVEY STARTED");
+  }
+}
